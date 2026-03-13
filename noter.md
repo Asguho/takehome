@@ -1,0 +1,27 @@
+# Mine noter
+
+## 1. Hvilke edge cases eller problemer har du lagt mærke til, som du ikke nåede at håndtere?
+- Projektet mangler error handling, så hvis en function thrower, så returnerer endpointsne 500 internal error. Man ville kunne tilføje try catch statements for bedre at kunne håndtere det og returnere bedre fejlbeskeder. Dette gælder både backenden, men også frontend, som lige nu bare catcher fetch-errors og smider dem i consollen.
+- Lige nu bruger projektet Javascripts indbyggede numeriske operationer, som kan give afrundingsfejl. Her kunne man bruge biblioteker som decimal.js eller lignende, men alt efter hvor præcise kravene er, kan man måske regne og gemme beløbene i øre eller en endnu mindre størrelse.
+- Lige nu kunne interest-voucheren også teoretisk set referere til principal i en anden sag.
+- voucher-endpointet tillader ugyldige kombinationer af type og beløbsfortegn
+## 2. Hvad ville du gøre for at gøre løsningen produktionsklar? Tænk både på din egen kode og det udleverede projekt.
+- Det første jeg ville gøre, var nok at tilføje bedre validering af inputsene. At tilføje et library som zod, bruger også selv valibot en del, men efter zod v4 minder de meget om hinanden. Derudover skulle der også laves flere valideringer af, at inputtene er logisk korrekte.
+Disse kunne også blive beskrevet i problemer, men jeg ville lave checks i zods `refine`, eller hvis man ikke bruger zod, så bare lave et check og returnere en fejlbesked.
+  - POST /cases/:id/vouchers så skulle beløbsfortegnet checkes, om principal-referencen er korrekt, og eventuelt også nogle grænser for renten. Læste der var noget lovgivning omkring en maks rente på 8% + Nationalbankens rente. Jeg ville personlig lave en z.union og så beskrive de individuelle objecter. På den måde, så fikser man også ugyldige kombinationer af type og beløbsfortegn eller f.eks. amount på en interest voucher.
+  - POST /cases/:id/status her kunne man checke, om as_of var ugyldigt, og give en bedre fejlbesked.
+- Tilføje tests. Både unit- og integrationstests ville gøre det noget mere produktionsklart. Især omkring delbetalinger, flere principals, samme-dags events og lange sagsforløb.
+- Hvis API-laget er det eneste, der interagerer med databasen, så er fordelen ved at duplikere noget af validation-logikken nede i DB ikke lige så stor, men det sikrer mere dataintegritet, som f.eks. at tjekke at payments ikke er negative, som måske kunne være en fordel i en applikation, som arbejder med finans. At skifte `type_id` i vouchers'ne til en ENUM virker dog som en rimelig gratis måde at opretholde dataintegritet på, samtidig med man sparer lidt RAM og disk.
+- En anden vigtig forbedring for produktionsklarheden er at forbedre loggingen og observabiliteten. Lige nu ser `console.warn` applicationen ud, men at tilføje OpenTelemetry eller lignende ville gøre det nemmere at overvåge systemet.
+- Jeg valgte primært at lægge energien i backend-delen, grundet tid, så hvis det skulle være produktionsklart, så ville jeg lægge en del energi på både UI/UX osv.
+- For at projektet generelt skulle være mere produktionsklart, så kunne der som nævnt i opgavebeskrivelsen laves en afdragsordning. Derudover ville der også skulle tilføjes en måde at overføre pengene på.
+## 3. Er der beslutninger i din løsning du var i tvivl om? Hvad overvejede du?
+- Overbetalinger afrundes til 0, men i virkeligheden ville man måske have kredit, eller i sin betalingsløsning sørge for ikke at tillade overbetalinger.
+- Der var mange måder at fordele betalingerne på, hvis der er flere hovedstole. Valgte den simpleste: at tage den første først. Så først betaler man ned på renterne alt efter, hvilken der kom først, derefter tager den den ældste hovedstol. (Også kaldet First in, First out). Valgte denne metode, da den er den simpleste og derved også nem at kommunikere til kunden.
+- Var lidt i tvivl om interest-voucheren skulle begynde at tælle rente fra første dag eller fra dagen efter. Inkluderede første dag, da opgaven sagde "fra interest-voucherens dato og frem", hvilket må inkludere den første dag.
+
+## Andre noter
+- Jeg brugte en del tid på at fjerne tidsrelaterede edge cases. Det viste sig at være et lille rabbit hole, fordi PostgreSQL-schemaet bruger `DATE`, mens `pg.js` læser værdien ind som et JavaScript `Date`-objekt, der tager højde for tidszoner. Et konkret eksempel er datoen `14-03-2026`, hvis den bliver læst som `2026-03-14 00:00:00` i `Europe/Copenhagen` (UTC+1) og derefter konverteret med `toISOString()`, ender den som `2026-03-13T23:00:00.000Z`. Selve datoen var altså den 14, men fordi tidspunktet flyttes til UTC, ser det pludselig ud som om den ligger den 13.
+  - Jeg løste dette med at holde alt UTC, dette valgte jeg, da projectet allerede konverterede det til UTC (fordi toISOString() bliver kaldt), men i et produktions project, så kunne det give mening at holde det i europe/copenhagen, da man vel er under dansk lovgiving. 
+- Efter at have skrevet svarene ovenover, hvilket fik mig til at indse, at jeg havde begrundet flere med "det var den simpleste". Hvilket jeg generelt ser som den rigtige fremgangsmåde med mange typer problemer, medmindre der er en virkelig god grund, så prøv at holde så meget som muligt simpelt, det gør det både nemmere at forstå og vedligeholde senere.
+- De her noter er skrevet lidt som et braindump, men kan også formulere mig teknisk og professionelt, hvis opgaven kræver det ;)
